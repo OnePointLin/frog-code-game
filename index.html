@@ -45,6 +45,10 @@ button{font:inherit;touch-action:manipulation;border:none;cursor:pointer;color:i
 .btn.xs{padding:5px 11px;font-size:13.5px;letter-spacing:1px;box-shadow:0 3px 0 var(--line)}
 .btn.xs:active{box-shadow:0 1px 0 var(--line)}
 .ico{display:inline-block;vertical-align:-3px}
+.sndwrap{display:inline-flex;gap:4px}
+.sndbtn{width:30px;height:30px;border-radius:50%;background:#fff;box-shadow:0 3px 0 var(--line);display:inline-flex;align-items:center;justify-content:center;padding:0}
+.sndbtn:active{transform:translateY(2px);box-shadow:0 1px 0 var(--line)}
+.sndbtn svg{width:19px;height:19px}
 .pageno{position:absolute;bottom:calc(var(--safe-b) + 6px);left:0;right:0;text-align:center;font-size:12px;color:#c4b596;letter-spacing:2px;pointer-events:none}
 
 /* 封面 */
@@ -220,6 +224,7 @@ button{font:inherit;touch-action:manipulation;border:none;cursor:pointer;color:i
 <div id="desk"><div id="app">
 
 <section class="screen on" id="sCover">
+  <div class="sndwrap" style="position:absolute;top:calc(var(--safe-t) + 20px);right:22px;z-index:3"></div>
   <div class="cvlabel">
     <div class="cvtop">程式積木小書</div>
     <div class="cvtitle">青蛙回家</div>
@@ -231,7 +236,7 @@ button{font:inherit;touch-action:manipulation;border:none;cursor:pointer;color:i
 </section>
 
 <section class="screen" id="sToc">
-  <div class="phead"><div class="ptitle">目錄</div><button class="btn ghost xs" id="tocCover">封面</button></div>
+  <div class="phead"><div class="ptitle">目錄</div><div class="row" style="gap:6px;flex-wrap:nowrap;align-items:center"><span class="sndwrap"></span><button class="btn ghost xs" id="tocCover">封面</button></div></div>
   <div class="toclist" id="tocList"></div>
   <div class="pageno">— 1 —</div>
 </section>
@@ -250,7 +255,7 @@ button{font:inherit;touch-action:manipulation;border:none;cursor:pointer;color:i
   <div class="gtop">
     <button class="btn ghost xs" id="gBack">返回</button>
     <div class="gtitle"><svg id="gHero" viewBox="-40 -44 80 80"></svg><div><small id="gSub"></small><span id="gName"></span></div></div>
-    <button class="btn ghost xs" id="gTut">教學</button>
+    <div class="row" style="gap:4px;flex-wrap:nowrap;align-items:center"><span class="sndwrap"></span><button class="btn ghost xs" id="gTut">教學</button></div>
   </div>
   <div class="tasks" id="gTasks"></div>
   <div class="boardwrap"><svg id="board" viewBox="0 0 340 226"></svg></div>
@@ -489,7 +494,7 @@ const MAX_STEPS=400;
 /*ENGINE-END*/
 
 const DEMO=false;
-const VERSION='2026/12/07 23:54';
+const VERSION='2026/12/08 19:58';
 const $=id=>document.getElementById(id);
 const HERO_NAME={tadpole:'小蝌蚪',frog1:'初級青蛙',frog2:'中級青蛙',frog3:'高級青蛙',frog4:'青蛙王子'};
 const FRIEND_NAME={D:'小狗',B:'小兔',T:'烏龜',K:'小鴨'};
@@ -720,7 +725,7 @@ function progDepth(list){ let d=0; for(const b of list){ if(b.body) d=Math.max(d
 
 /* ================= 存檔 ================= */
 const SKEY='frog-home-code-v1';
-let save={passed:{},perfect:{},progs:{},tut:{},cert:'',pcert:'',xcert:'',name:'',spd:0};
+let save={passed:{},perfect:{},progs:{},tut:{},cert:'',pcert:'',xcert:'',name:'',spd:0,music:true,sound:true};
 function todayStr(){ const t=new Date(); return `${t.getFullYear()} 年 ${t.getMonth()+1} 月 ${t.getDate()} 日`; }
 function loadSave(){
   if(DEMO){
@@ -752,33 +757,131 @@ function levelInfo(key){
 function stripIds(list){ return list.map(b=>{ const o={t:b.t}; if(b.n!=null) o.n=b.n; if(b.c) o.c=b.c; if(b.body) o.body=stripIds(b.body); if(b.els) o.els=stripIds(b.els); return o; }); }
 function addIds(list){ return (list||[]).map(b=>{ const o={...b,id:++UID}; if(o.body) o.body=addIds(o.body); if(o.els) o.els=addIds(o.els); return o; }); }
 
-/* ================= 音效 ================= */
-let AC=null;
-function tone(f,d,type,vol,delay,f2){
+/* ================= 音樂與音效（全部用 Web Audio 即時合成，不需要音檔） ================= */
+let AC=null, MG=null, SG=null;
+function audioInit(){
+  if(AC) return true;
   try{
-    if(!AC) AC=new (window.AudioContext||window.webkitAudioContext)();
+    AC=new (window.AudioContext||window.webkitAudioContext)();
+    MG=AC.createGain(); MG.gain.value=save.music===false?0:.16; MG.connect(AC.destination);
+    SG=AC.createGain(); SG.gain.value=save.sound===false?0:1; SG.connect(AC.destination);
+    return true;
+  }catch(e){ return false; }
+}
+function tone(f,d,type,vol,delay,f2){
+  if(save.sound===false) return;
+  try{
+    if(!audioInit()) return;
     const t=AC.currentTime+(delay||0), o=AC.createOscillator(), g=AC.createGain();
     o.type=type||'sine'; o.frequency.setValueAtTime(f,t); if(f2) o.frequency.exponentialRampToValueAtTime(f2,t+d);
-    g.gain.setValueAtTime(vol||.08,t); g.gain.exponentialRampToValueAtTime(.0001,t+d);
-    o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t+d);
+    g.gain.setValueAtTime(.0001,t); g.gain.linearRampToValueAtTime(vol||.08,t+.006); g.gain.exponentialRampToValueAtTime(.0001,t+d);
+    o.connect(g); g.connect(SG); o.start(t); o.stop(t+d+.02);
+  }catch(e){}
+}
+function noise(d,vol,delay,fr){
+  if(save.sound===false) return;
+  try{
+    if(!audioInit()) return;
+    const t=AC.currentTime+(delay||0), n=Math.floor(AC.sampleRate*d), buf=AC.createBuffer(1,n,AC.sampleRate), ch=buf.getChannelData(0);
+    for(let i=0;i<n;i++) ch[i]=(Math.random()*2-1)*(1-i/n);
+    const src=AC.createBufferSource(), f=AC.createBiquadFilter(), g=AC.createGain();
+    src.buffer=buf; f.type='bandpass'; f.frequency.value=fr||900; f.Q.value=.8; g.gain.value=vol||.1;
+    src.connect(f); f.connect(g); g.connect(SG); src.start(t);
   }catch(e){}
 }
 const sfx={
-  pick(){ tone(640,.06,'triangle',.05); }, place(){ tone(520,.07,'sine',.08); tone(780,.09,'sine',.06,.05); },
-  trash(){ tone(360,.12,'triangle',.07,0,180); }, tap(){ tone(700,.05,'triangle',.05); },
-  hop(){ tone(420,.12,'sine',.07,0,720); }, jump(){ tone(300,.25,'sine',.08,0,900); },
-  turn(){ tone(600,.05,'triangle',.04); }, eat(){ tone(900,.08,'square',.03); tone(500,.12,'sine',.07,.08,260); },
-  hi(){ [660,880].forEach((f,i)=>tone(f,.12,'triangle',.07,i*.09)); },
-  splash(){ tone(300,.35,'sine',.09,0,80); tone(160,.3,'triangle',.05,.05,60); }, bump(){ tone(160,.15,'square',.05); },
-  win(){ [523,659,784,1046].forEach((f,i)=>tone(f,.2,'triangle',.09,i*.1)); }, fail(){ tone(392,.18,'triangle',.07); tone(294,.28,'triangle',.07,.16); },
-  page(){ tone(1200,.05,'sine',.02); tone(900,.08,'sine',.02,.04); }, bloom(){ [784,988,1175,1568].forEach((f,i)=>tone(f,.25,'sine',.07,i*.08)); },
+  click(){ tone(880,.05,'triangle',.04); },
+  pick(){ tone(640,.06,'triangle',.06); tone(960,.05,'sine',.03,.03); },
+  place(){ tone(520,.07,'sine',.09); tone(780,.1,'sine',.07,.05); },
+  trash(){ tone(360,.14,'triangle',.07,0,160); noise(.12,.05,0,600); },
+  tap(){ tone(700,.05,'triangle',.05); },
+  tick(){ tone(1320,.03,'sine',.025); },
+  start(){ [523,784].forEach((f,i)=>tone(f,.1,'triangle',.07,i*.07)); },
+  hop(){ tone(380,.13,'sine',.09,0,760); tone(1200,.04,'sine',.02,.1); },
+  jump(){ tone(260,.3,'sine',.09,0,980); tone(520,.22,'triangle',.03,.05,1500); },
+  turn(){ tone(620,.05,'triangle',.045); tone(780,.04,'triangle',.03,.04); },
+  eat(){ tone(1000,.06,'square',.025); tone(480,.14,'sine',.09,.08,240); tone(820,.07,'sine',.05,.24); },
+  miss(){ tone(500,.1,'sine',.05,0,420); tone(440,.12,'sine',.04,.1,380); },
+  hi(){ [660,880,1046].forEach((f,i)=>tone(f,.13,'triangle',.07,i*.08)); },
+  splash(){ noise(.45,.14,0,700); tone(320,.35,'sine',.08,0,90); noise(.3,.06,.12,1800); },
+  bump(){ tone(150,.16,'square',.05); noise(.08,.06,0,400); },
+  win(){ [523,659,784,1046,1318].forEach((f,i)=>tone(f,.24,'triangle',.08,i*.09)); },
+  home(){ tone(784,.1,'sine',.06); tone(1046,.16,'sine',.06,.08); },
+  fail(){ tone(392,.18,'triangle',.07); tone(330,.18,'triangle',.07,.16); tone(262,.32,'triangle',.07,.32); },
+  page(){ noise(.14,.05,0,2600); tone(1300,.04,'sine',.015,.06); },
+  bloom(){ [784,988,1175,1568,1976].forEach((f,i)=>tone(f,.32,'sine',.06,i*.08)); },
+  cert(){ [523,659,784,659,784,1046].forEach((f,i)=>tone(f,i===5?.6:.18,'triangle',.08,i*.14)); },
 };
+/* ---- 背景音樂：兩首可愛的小曲子，翻書時一首、闖關時一首 ---- */
+const SONGS={
+  book:{bpm:116,
+    mel:[64,0,67,0,72,0,67,0, 69,0,67,64,0,0,62,0, 60,0,62,0,64,0,67,0, 62,0,0,0,55,0,0,0, 64,67,72,0,74,0,72,0, 69,0,67,0,64,0,60,0, 62,0,64,0,67,0,69,0, 67,0,64,0,62,0,60,0],
+    bass:[48,45,41,43,48,45,41,43], chord:[[60,64,67],[57,60,64],[53,57,60],[55,59,62],[60,64,67],[57,60,64],[53,57,60],[55,59,62]]},
+  play:{bpm:120,
+    mel:[72,0,72,67,0,64,0,67, 69,0,67,0,64,0,62,0, 65,0,69,0,72,0,69,0, 67,0,0,64,62,0,0,0, 72,0,72,67,0,64,0,67, 69,0,72,0,74,0,72,0, 71,0,67,0,65,0,62,0, 60,0,64,0,67,0,0,0],
+    bass:[48,45,41,43,48,41,43,48], chord:[[60,64,67],[57,60,64],[53,57,60],[55,59,62],[60,64,67],[53,57,60],[55,59,62],[60,64,67]]},
+};
+const mtof=m=>440*Math.pow(2,(m-69)/12);
+let BGM={song:null,step:0,next:0,timer:null};
+function mnote(t,m,d,type,vol){
+  const o=AC.createOscillator(), g=AC.createGain();
+  o.type=type; o.frequency.value=mtof(m);
+  g.gain.setValueAtTime(.0001,t); g.gain.linearRampToValueAtTime(vol,t+.012); g.gain.exponentialRampToValueAtTime(.0001,t+d);
+  o.connect(g); g.connect(MG); o.start(t); o.stop(t+d+.05);
+}
+function bgmTick(){
+  if(!AC||!BGM.song) return;
+  const S=SONGS[BGM.song], st=60/S.bpm/2;
+  if(BGM.next<AC.currentTime) BGM.next=AC.currentTime+.06;
+  while(BGM.next<AC.currentTime+.35){
+    const i=BGM.step%64, bar=Math.floor(i/8), k=i%8, t=BGM.next, m=S.mel[i];
+    if(m){ mnote(t,m,st*1.3,'triangle',.5); mnote(t,m+12,st*.8,'sine',.13); }
+    if(k===0||k===4) mnote(t,S.bass[bar]+(k===4?12:0),st*1.1,'sine',.55);
+    if(k===3||k===7) mnote(t,S.bass[bar]+7,st*.8,'sine',.3);
+    if(k===2||k===6){ S.chord[bar].forEach((c,j)=>mnote(t+j*.012,c,st*.9,'sine',.1)); }
+    if(k%2===1) mnote(t,96,.035,'square',.018);
+    BGM.next+=st; BGM.step++;
+  }
+}
+function setBGM(name){
+  if(BGM.song===name) return;
+  BGM.song=name; BGM.step=0; if(AC) BGM.next=AC.currentTime+.15;
+  if(!BGM.timer) BGM.timer=setInterval(bgmTick,90);
+}
+function applyVolumes(){
+  if(!AC) return;
+  const t=AC.currentTime;
+  MG.gain.cancelScheduledValues(t); MG.gain.setTargetAtTime(save.music===false?0:.16,t,.15);
+  SG.gain.value=save.sound===false?0:1;
+}
+function screenSong(id){ return 'play'; }
+const ICO_MUSIC=on=>`<svg viewBox="0 0 24 24"><path d="M9 17 V5 L19 3 V15" fill="none" stroke="#6b8a5a" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><ellipse cx="6.5" cy="17.5" rx="3.2" ry="2.6" fill="#6b8a5a"/><ellipse cx="16.5" cy="15.5" rx="3.2" ry="2.6" fill="#6b8a5a"/>${on?'':'<path d="M3 3 L21 21" stroke="#e07a5f" stroke-width="2.6" stroke-linecap="round"/>'}</svg>`;
+const ICO_SOUND=on=>`<svg viewBox="0 0 24 24"><path d="M3 9 H7 L12 4.5 V19.5 L7 15 H3Z" fill="#6b8a5a"/>${on?'<path d="M15.5 8.5 Q18 12 15.5 15.5 M18 6 Q22.5 12 18 18" fill="none" stroke="#6b8a5a" stroke-width="2.2" stroke-linecap="round"/>':'<path d="M15.5 9 L21 15 M21 9 L15.5 15" stroke="#e07a5f" stroke-width="2.4" stroke-linecap="round"/>'}</svg>`;
+function sndBtnsHTML(){ return `<button class="sndbtn" data-snd="music" aria-label="背景音樂">${ICO_MUSIC(save.music!==false)}</button><button class="sndbtn" data-snd="sound" aria-label="音效">${ICO_SOUND(save.sound!==false)}</button>`; }
+function refreshSndBtns(){ document.querySelectorAll('.sndwrap').forEach(w=>w.innerHTML=sndBtnsHTML()); }
+document.addEventListener('click',e=>{
+  const b=e.target.closest('.sndbtn'); if(!b) return;
+  audioInit();
+  if(b.dataset.snd==='music'){ save.music=save.music===false; toast(save.music?'背景音樂：開':'背景音樂：關'); }
+  else{ save.sound=save.sound===false; toast(save.sound?'音效：開':'音效：關'); }
+  persist(); applyVolumes(); refreshSndBtns(); sfx.click();
+});
+/* 第一次點螢幕才能開始播放聲音（瀏覽器規定） */
+function unlockAudio(){
+  if(!audioInit()) return;
+  if(AC.state==='suspended') AC.resume();
+  setBGM(screenSong(curScreen));
+}
+document.addEventListener('pointerdown',unlockAudio,{passive:true});
+document.addEventListener('visibilitychange',()=>{ if(!AC) return; if(document.hidden) AC.suspend(); else AC.resume(); });
+document.addEventListener('click',e=>{ if(e.target.closest('.btn')&&!e.target.closest('#gPlay,#tutNext,#tutPrev')) sfx.click(); });
 
 /* ================= 畫面與翻頁 ================= */
 let curScreen='sCover';
 function go(id,back){
   if(id===curScreen) return;
   const old=$(curScreen), nw=$(id);
+  if(AC&&BGM.song) setBGM(screenSong(id));
   if(!old){ document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('on',s===nw)); curScreen=id; return; }
   sfx.page();
   document.querySelectorAll('.screen').forEach(s=>{ s.classList.remove('turnOut','turnIn'); });
@@ -1177,7 +1280,7 @@ async function animAct(a){
     if(G.st.home){
       const hi=$('bHomeIn');
       await tween(dur(420),p=>{ hop(Math.sin(p*Math.PI)*S*.2,1-p*.75); $('heroPos').setAttribute('opacity',1-p); });
-      sfx.win();
+      sfx.home();
       await tween(380,p=>{ if(hi) hi.setAttribute('transform',`translate(0 ${f1(-Math.sin(p*Math.PI)*6)}) scale(${(1+Math.sin(p*Math.PI)*.08).toFixed(3)})`); });
       for(let i=0;i<5;i++) fx(`<g class="floatUp" style="animation-delay:${i*.12}s;transform-box:fill-box">${heartPath(x1+(i-2)*S*.22,y1-S*.6-(i%2)*S*.15,S/40,'#ff7f98')}</g>`);
       await wait(500);
@@ -1197,7 +1300,7 @@ async function animAct(a){
     await tween(dur(220),p=>{ const [x,y]=setT(1-p); if(mq) mq.setAttribute('transform',`translate(${f1(x)} ${f1(y)}) scale(${f1(S*.95/46*(1-p*.8))})`); });
     tg.remove(); if(mq) mq.remove();
     if(a.type==='eat'){ setDir(G.hd,'happy'); await wait(dur(200)); setDir(G.hd); }
-    else{ const q=fx(`<text x="${f1(tx)}" y="${f1(ty)}" text-anchor="middle" font-size="${f1(S*.5)}" fill="#fff" style="font-family:inherit">?</text>`); await wait(dur(300)); q.remove(); }
+    else{ sfx.miss(); const q=fx(`<text x="${f1(tx)}" y="${f1(ty)}" text-anchor="middle" font-size="${f1(S*.5)}" fill="#fff" style="font-family:inherit">?</text>`); await wait(dur(300)); q.remove(); }
     return;
   }
   if(a.type==='hi'||a.type==='hiMiss'){
@@ -1224,6 +1327,7 @@ function highlight(ev){
   if(!el) return;
   el.classList.add('run'); const ln=el.querySelector('.ln'); if(ln) ln.classList.add('run');
   if(ev.kind==='loop'&&ev.b.t==='P'){ const c=el.querySelector('.chip.num'); if(c) c.textContent=`${ev.i+1}/${ev.b.n}`; }
+  if(ev.kind!=='act') sfx.tick();
   if(ev.kind==='cond'){ const c=el.querySelector('.chip.cond'); if(c){ c.classList.remove('yes','no'); c.classList.add(ev.v?'yes':'no'); } }
   const ed=$('ed'), er=ed.getBoundingClientRect(), r=el.getBoundingClientRect();
   if(r.top<er.top+4||r.bottom>er.bottom-4) ed.scrollTop+=(r.top-er.top)/K-ed.clientHeight/2+16;
@@ -1232,7 +1336,7 @@ async function run(){
   if(G.running){ resetBoard(); renderEditor(); return; }
   if(progLines(G.prog)===0){ toast('程式區還是空的，先放積木吧'); return; }
   resetBoard(); renderEditor();
-  G.running=true; setPlayBtn(true);
+  G.running=true; setPlayBtn(true); sfx.start();
   const my=G.token, P=G.prog, L=G.L, st=G.st;
   const gen=execList(P.main,P,L,st,0); let steps=0, last=null, tired=false;
   for(;;){
@@ -1273,6 +1377,7 @@ function lose(why,last){
   $('rRetry').onclick=()=>{ $('mResult').classList.remove('on'); resetBoard(); };
 }
 function win(){
+  sfx.win();
   const n=progLines(G.prog), t=G.def.t;
   const res=taskList().map(x=>({...x,ok:x.k==='home'?true:x.k==='use'?progUses(G.prog,t.use):n<=t.lines}));
   const perfect=res.every(x=>x.ok);
@@ -1334,7 +1439,7 @@ function showCert(type){
   $('certName').value=save.name||'';
   $('certSeal').innerHTML=`<circle cx="50" cy="50" r="44" fill="none" stroke="#e0584e" stroke-width="5"/><circle cx="50" cy="50" r="36" fill="none" stroke="#e0584e" stroke-width="2"/>
     <text x="50" y="45" text-anchor="middle" font-size="17" fill="#e0584e" letter-spacing="2" style="font-family:inherit">青蛙</text><text x="50" y="67" text-anchor="middle" font-size="17" fill="#e0584e" letter-spacing="2" style="font-family:inherit">認證</text>`;
-  go('sCert');
+  go('sCert'); setTimeout(sfx.cert,450);
 }
 $('certName').addEventListener('input',e=>{ save.name=e.target.value; persist(); });
 $('certBack').onclick=()=>showToc(true);
@@ -1366,6 +1471,7 @@ loadSave();
 $('coverArt').innerHTML=coverArt();
 $('verText').textContent='版本 '+VERSION;
 $('openBook').onclick=()=>showToc();
+refreshSndBtns();
 $('tocCover').onclick=()=>go('sCover',true);
 fit();
 if(DEMO){ $('sCover').insertAdjacentHTML('beforeend','<div class="demotag" style="bottom:calc(var(--safe-b) + 24px)">DEMO</div>'); $('sToc').insertAdjacentHTML('beforeend','<div class="demotag">DEMO</div>'); }
