@@ -111,7 +111,7 @@ button{font:inherit;touch-action:manipulation;border:none;cursor:pointer;color:i
 .lncount{margin-left:auto;font-size:12.5px;color:var(--sub);padding-bottom:3px}
 .ed{flex:1 1 0;min-height:70px;margin:0 10px 0 18px;background:#fff1d4;border-radius:0 14px 14px 14px;overflow-y:auto;overflow-x:hidden;touch-action:pan-y;overscroll-behavior:contain;position:relative}
 .ed.notab{border-radius:14px}
-#prog{position:relative;min-height:100%;padding:8px 8px 44px 34px;background-image:radial-gradient(#f0dfba 1.4px,transparent 1.8px);background-size:16px 16px}
+#prog{position:relative;min-height:100%;padding:8px 8px 80px 34px;background-image:radial-gradient(#f0dfba 1.4px,transparent 1.8px);background-size:16px 16px}
 .empty{color:#c4ad85;font-size:14.5px;padding:18px 0 0 4px;letter-spacing:1px;line-height:1.7}
 .pal{flex:none;padding:6px 8px calc(var(--safe-b) + 8px) 16px;display:flex;flex-wrap:wrap;gap:6px 5px;justify-content:center;position:relative;min-height:56px}
 .palnote{position:absolute;inset:0;display:none;align-items:center;justify-content:center;gap:8px;background:rgba(255,236,230,.95);color:#d0675a;font-size:16px;letter-spacing:2px;z-index:3;border-radius:16px 16px 0 0}
@@ -379,6 +379,17 @@ function transformLevel(def,rot,mir){
   if(mir) c=c.split('').map(x=>x==='l'?'t':x==='t'?'l':x).join('');
   return {m:m.map(r=>r.join('')),b:def.b,c,t:def.t};
 }
+/* 大師挑戰（全新關卡，所有積木都能用） */
+const MASTER=[
+ {m:['~.~.~~','>.....','~~~~~.','~~~~~.','~~H...'],b:'FLRJEPUIOC',c:'plrtm',t:{lines:7,use:'U'}},
+ {m:['>..~..~.','~~~~~~~.','~~~~~~~~','H.~..~..'],b:'FLRJEPUIOC',c:'pltrm',t:{lines:8,use:'U'}},
+ {m:['~~...~~','~..~..~','..~~~..','>~~~~~.','~H~~~..','~..~..~','~~...~~'],b:'FLRJEPUIOC',c:'plrtm',t:{lines:8,use:'C'}},
+ {m:['~~~M~~~','~~~.~~~','~~~.~~~','H..^..M','~~~.~~~','~~~.~~~','~~~M~~~'],b:'FLRJEPUIOC',c:'pmrlt',t:{lines:11,use:'N'}},
+ {m:['>MM.M','~~~~.','.M.M.','.~~~~','..MM.','~~~~.','HM...'],b:'FLRJEPUIOC',c:'mplrt',t:{lines:8,use:'U'}},
+ {m:['>M.R...','~~~~~~.','..R..~.','.~~~.~R','.~HM.~.','.~~~~~.','...R.M.'],b:'FLRJEPUIOC',c:'mrplt',t:{lines:8,use:'U'}},
+ {m:['>...~~~','~.~.~~~','~.~....','~~~.~~.','~...~~.','~.~~~~.','~.~H...'],b:'FLRJEPUIOC',c:'plrtm',t:{lines:7,use:'U'}},
+ {m:['>.R..~H','~~~~M~.','..R..~.','.~~~~~M','..M.R..'],b:'FLRJEPUIOC',c:'mrplt',t:{lines:10,use:'U'}},
+];
 const PRACTICE=PRACTICE_SRC.map(([ci,li,rot,mir])=>transformLevel(CHAPTERS[ci].levels[li],rot,mir));
 
 /* ===== 引擎 ===== */
@@ -478,7 +489,7 @@ const MAX_STEPS=400;
 /*ENGINE-END*/
 
 const DEMO=false;
-const VERSION='2026/12/07 23:20';
+const VERSION='2026/12/07 23:54';
 const $=id=>document.getElementById(id);
 const HERO_NAME={tadpole:'小蝌蚪',frog1:'初級青蛙',frog2:'中級青蛙',frog3:'高級青蛙',frog4:'青蛙王子'};
 const FRIEND_NAME={D:'小狗',B:'小兔',T:'烏龜',K:'小鴨'};
@@ -629,12 +640,18 @@ function heroInner(kind,d,S,mood){
 /* 小地圖（教學用） */
 function miniBoard(def,prog,fn,kind,w,h){
   const L=loadLevel(def), geo=boardGeom(L,w,h,40), st=newState(L), P={main:prog,fn:fn||[]};
-  const pts=[cxyG(geo,st.r,st.c)];
+  const pts=[cxyG(geo,st.r,st.c)], jumps=[false];
   const g=execList(P.main,P,L,st,0); let n=0;
-  for(let x=g.next();!x.done&&n<400;x=g.next(),n++){ if(x.value.kind==='act'){ const a=applyAct(L,st,x.value.b.t); if(a.type==='move'||a.type==='jump') pts.push(cxyG(geo,a.to.r,a.to.c)); } }
+  for(let x=g.next();!x.done&&n<400;x=g.next(),n++){ if(x.value.kind==='act'){ const a=applyAct(L,st,x.value.b.t); if(a.type==='move'||a.type==='jump') { pts.push(cxyG(geo,a.to.r,a.to.c)); jumps.push(a.type==='jump'); } } }
   const L0=loadLevel(def), s0=newState(L0);
   let s=boardBase(L0,geo,false)+boardItems(L0,geo,false,null);
-  s+=`<polyline points="${pts.map(p=>f1(p[0])+','+f1(p[1])).join(' ')}" fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="1 7" stroke-linecap="round" stroke-linejoin="round" opacity=".95"/>`;
+  let d=`M${f1(pts[0][0])} ${f1(pts[0][1])}`;
+  for(let i=1;i<pts.length;i++){
+    const [x0,y0]=pts[i-1],[x1,y1]=pts[i];
+    if(jumps[i]){ const mx=(x0+x1)/2, my=(y0+y1)/2, h=geo.S*1.1, cx=Math.abs(y1-y0)>Math.abs(x1-x0)?mx+h:mx, cy=Math.abs(y1-y0)>Math.abs(x1-x0)?my:my-h; d+=` Q${f1(cx)} ${f1(cy)} ${f1(x1)} ${f1(y1)}`; }
+    else d+=` L${f1(x1)} ${f1(y1)}`;
+  }
+  s+=`<path d="${d}" fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="1 7" stroke-linecap="round" stroke-linejoin="round" opacity=".95"/>`;
   const [hx,hy]=cxyG(geo,s0.r,s0.c);
   s+=`<g transform="translate(${f1(hx)} ${f1(hy)})">${heroInner(kind,s0.d,geo.S)}</g>`;
   return `<svg class="mini" viewBox="0 0 ${w} ${h}" style="width:${w}px;height:${h}px">${s}</svg>`;
@@ -703,14 +720,15 @@ function progDepth(list){ let d=0; for(const b of list){ if(b.body) d=Math.max(d
 
 /* ================= 存檔 ================= */
 const SKEY='frog-home-code-v1';
-let save={passed:{},perfect:{},progs:{},tut:{},cert:'',pcert:'',name:'',speed:1};
+let save={passed:{},perfect:{},progs:{},tut:{},cert:'',pcert:'',xcert:'',name:'',spd:0};
 function todayStr(){ const t=new Date(); return `${t.getFullYear()} 年 ${t.getMonth()+1} 月 ${t.getDate()} 日`; }
 function loadSave(){
   if(DEMO){
     CHAPTERS.forEach((ch,ci)=>ch.levels.forEach((_,li)=>{ save.passed['m'+ci+'-'+li]=1; save.perfect['m'+ci+'-'+li]=1; }));
     PRACTICE.forEach((_,k)=>{ save.passed['p'+k]=1; save.perfect['p'+k]=1; });
-    CHAPTERS.forEach((_,ci)=>save.tut[ci]=1);
-    save.cert=todayStr(); save.pcert=todayStr(); return;
+    MASTER.forEach((_,k)=>{ save.passed['x'+k]=1; save.perfect['x'+k]=1; });
+    CHAPTERS.forEach((_,ci)=>save.tut[ci]=1); save.tut[5]=1;
+    save.cert=todayStr(); save.pcert=todayStr(); save.xcert=todayStr(); return;
   }
   try{ const v=JSON.parse(localStorage.getItem(SKEY)||'{}'); Object.assign(save,v); }catch(e){}
 }
@@ -721,10 +739,13 @@ function lotusCountCh(ci){ return CHAPTERS[ci].levels.filter((_,li)=>save.perfec
 function chapterOpen(ci){ return ci===0||passedCount(ci-1)>=CHAPTERS[ci-1].need; }
 function levelOpen(ci,li){ return chapterOpen(ci)&&(li===0||!!save.passed[mkey(ci,li-1)]||!!save.passed[mkey(ci,li)]); }
 function allMainDone(){ return CHAPTERS.every((ch,ci)=>passedCount(ci)===ch.levels.length); }
+function masterPassed(){ return MASTER.filter((_,k)=>save.passed['x'+k]).length; }
+function practiceDone(){ return practicePassed()===PRACTICE.length; }
 function practicePassed(){ return PRACTICE.filter((_,k)=>save.passed['p'+k]).length; }
 function totalLotus(){ return Object.keys(save.perfect).filter(k=>save.perfect[k]).length; }
 function levelInfo(key){
-  if(key[0]==='p'){ const k=+key.slice(1), [ci]=PRACTICE_SRC[k]; return {key,def:PRACTICE[k],hero:CHAPTERS[ci].hero,tutCh:ci,practice:true,idx:k,title:`練習 ${k+1}`,sub:'繼續練習'}; }
+  if(key[0]==='p'){ const k=+key.slice(1), [ci]=PRACTICE_SRC[k]; return {key,def:PRACTICE[k],hero:CHAPTERS[ci].hero,tutCh:ci,practice:true,pool:'P',idx:k,title:`練習 ${k+1}`,sub:'繼續練習'}; }
+  if(key[0]==='x'){ const k=+key.slice(1); return {key,def:MASTER[k],hero:'frog4',tutCh:5,practice:true,pool:'X',idx:k,title:`大師 ${k+1}`,sub:'大師挑戰'}; }
   const [ci,li]=key.slice(1).split('-').map(Number);
   return {key,def:CHAPTERS[ci].levels[li],hero:CHAPTERS[ci].hero,tutCh:ci,ci,li,title:`第 ${li+1} 關`,sub:`${CHAPTERS[ci].no}．${CHAPTERS[ci].name}`};
 }
@@ -797,7 +818,12 @@ function showToc(back){
      <svg class="hd" viewBox="-40 -46 80 80">${po?heroSVG('frog4',{look:[-.3,0],mood:'happy'}):`<g opacity=".55">${heroSVG('frog4',{})}</g><g transform="translate(22 18)">${LOCK}</g>`}</svg>
      <div class="tocmid"><div class="tocno">番外篇</div><div class="tocname">繼續練習<small>大混合</small></div></div>
      <div class="tocright">${po?`<b>${practicePassed()}</b> / ${PRACTICE.length} 關`:'完成全部<br>章節後開放'}</div></button>`;
-  const certs=[]; if(save.cert) certs.push('<button class="btn gold sm" data-cert="main">程式小達人證書</button>'); if(save.pcert) certs.push('<button class="btn gold sm" data-cert="practice">練習大師證書</button>');
+  const xo=practiceDone();
+  h+=`<button class="tocitem ${xo?'':'lock'}" data-ch="X">
+     <svg class="hd" viewBox="-40 -46 80 80">${xo?heroSVG('frog4',{look:[.3,-.2]}):`<g opacity=".55">${heroSVG('frog4',{})}</g><g transform="translate(22 18)">${LOCK}</g>`}</svg>
+     <div class="tocmid"><div class="tocno">終章</div><div class="tocname">大師挑戰<small style="background:#e9a23b">全積木</small></div></div>
+     <div class="tocright">${xo?`<b>${masterPassed()}</b> / ${MASTER.length} 關`:'完成 30 關<br>練習後開放'}</div></button>`;
+  const certs=[]; if(save.cert) certs.push('<button class="btn gold sm" data-cert="main">程式小達人證書</button>'); if(save.pcert) certs.push('<button class="btn gold sm" data-cert="practice">練習大師證書</button>'); if(save.xcert) certs.push('<button class="btn gold sm" data-cert="master">青蛙大師證書</button>');
   h+=`<div class="tocsep"></div><div style="text-align:center;font-size:13px;color:var(--sub);letter-spacing:1px">${certs.length?'我的證書':`完成全部 ${CHAPTERS.reduce((a,c)=>a+c.levels.length,0)} 關可以拿到證書喔`}</div><div class="certrow">${certs.join('')}</div>`;
   $('tocList').innerHTML=h;
   go('sToc',back);
@@ -807,6 +833,7 @@ $('tocList').addEventListener('click',e=>{
   const it=e.target.closest('.tocitem'); if(!it) return;
   const ch=it.dataset.ch;
   if(ch==='P'){ if(!allMainDone()){ toast('完成全部章節後才會開放'); return; } showChapter('P'); return; }
+  if(ch==='X'){ if(!practiceDone()){ toast('完成 30 關繼續練習後才會開放'); return; } showChapter('X'); return; }
   const ci=+ch; if(!chapterOpen(ci)){ toast(`先在「${CHAPTERS[ci-1].name}」過 ${CHAPTERS[ci-1].need} 關`); return; }
   showChapter(ci);
 });
@@ -816,32 +843,35 @@ let curCh=0;
 function pondLayout(n){ const xs=[58,166,274], pos=[]; for(let i=0;i<n;i++){ const row=Math.floor(i/3), k=i%3; pos.push([row%2?xs[2-k]:xs[k],56+row*94]); } return pos; }
 function showChapter(ci,back){
   curCh=ci;
-  const isP=ci==='P';
+  const isX=ci==='X', isP=ci==='P'||isX;
   const hero=isP?'frog4':CHAPTERS[ci].hero;
   $('chHero').innerHTML=heroSVG(hero,{look:[.3,0]});
-  $('chNo').textContent=isP?'番外篇':CHAPTERS[ci].no;
-  $('chName').textContent=isP?'繼續練習':CHAPTERS[ci].name;
-  $('chTut').style.display=isP?'none':'';
-  const n=isP?PRACTICE.length:CHAPTERS[ci].levels.length;
-  const keys=[...Array(n)].map((_,i)=>isP?'p'+i:mkey(ci,i));
+  $('chNo').textContent=isX?'終章':isP?'番外篇':CHAPTERS[ci].no;
+  $('chName').textContent=isX?'大師挑戰':isP?'繼續練習':CHAPTERS[ci].name;
+  $('chTut').style.display=(isP&&!isX)?'none':'';
+  $('chTut').textContent=isX?'大師秘笈':'語法教學';
+  const n=isX?MASTER.length:isP?PRACTICE.length:CHAPTERS[ci].levels.length;
+  const keys=[...Array(n)].map((_,i)=>isX?'x'+i:isP?'p'+i:mkey(ci,i));
   const pc=keys.filter(k=>save.passed[k]).length, lc=keys.filter(k=>save.perfect[k]).length;
   let info=`<span>過關 ${pc} / ${n}</span><span>荷花 ${lc} 朵</span>`;
-  if(isP) info+=`<span>關卡不照順序，挑喜歡的玩</span>`;
+  if(isX) info+=`<span>所有積木都能用，全部過關可領證書</span>`;
+  else if(isP) info+=`<span>關卡不照順序，挑喜歡的玩</span>`;
   else if(ci<CHAPTERS.length-1) info+=chapterOpen(ci+1)?`<span>${CHAPTERS[ci+1].no}已開啟</span>`:`<span>過 ${CHAPTERS[ci].need} 關開啟${CHAPTERS[ci+1].no}</span>`;
   else info+=`<span>全部過關可領證書</span>`;
   $('chInfo').innerHTML=info;
-  $('chPage').textContent=`— ${isP?7:ci+2} —`;
+  $('chPage').textContent=`— ${isX?8:isP?7:ci+2} —`;
   // 池塘
   const pos=pondLayout(n), H=pos[pos.length-1][1]+64;
   let s=`<rect x="4" y="6" width="324" height="${H-12}" rx="44" fill="#a6dcea"/>`;
-  const R=mulberry(isP?99:ci*17+3);
+  const R=mulberry(isX?77:isP?99:ci*17+3);
   for(let k=0;k<n*1.4;k++){ const x=20+R()*290, y=20+R()*(H-40); s+=`<path d="M${f1(x)} ${f1(y)} q9 -7 18 0" fill="none" stroke="#c4eaf4" stroke-width="3" stroke-linecap="round"/>`; }
   for(let i=1;i<n;i++){ const [x0,y0]=pos[i-1],[x1,y1]=pos[i], d=Math.hypot(x1-x0,y1-y0), m=Math.floor(d/17); for(let j=2;j<m-1;j++){ const t=j/m; s+=`<circle cx="${f1(x0+(x1-x0)*t)}" cy="${f1(y0+(y1-y0)*t)}" r="3.6" fill="#d6f0f7"/>`; } }
   let cur=-1;
   if(!isP){ for(let i=0;i<n;i++){ if(levelOpen(ci,i)&&!save.passed[keys[i]]){ cur=i; break; } } }
   else { for(let i=0;i<n;i++) if(!save.passed[keys[i]]){ cur=i; break; } }
+  const xOpen=i=>i===0||!!save.passed[keys[i-1]]||!!save.passed[keys[i]];
   keys.forEach((k,i)=>{
-    const [x,y]=pos[i], open=isP?true:levelOpen(ci,i), pass=!!save.passed[k], perf=!!save.perfect[k];
+    const [x,y]=pos[i], open=isX?xOpen(i):isP?true:levelOpen(ci,i), pass=!!save.passed[k], perf=!!save.perfect[k];
     const a=(i*1.7+.6)%(Math.PI*2);
     s+=`<g class="lvpad" data-key="${k}" data-open="${open?1:0}">`;
     s+=`<ellipse cx="${x}" cy="${y+30}" rx="28" ry="5" fill="rgba(40,90,110,.14)"/>`;
@@ -850,12 +880,13 @@ function showChapter(ci,back){
     if(!open) s+=`<g transform="translate(${x+20} ${y+20}) scale(.7)">${LOCK}</g>`;
     if(perf) s+=`<g transform="translate(${x+22} ${y-20}) scale(.72)">${lotusSVG()}</g>`;
     else if(pass) s+=`<g transform="translate(${x+22} ${y-18})"><circle r="10" fill="#ffd35a"/><path d="M-4.5 0.5 L-1.2 3.8 L4.6 -3" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></g>`;
-    if(i===cur) s+=`<g transform="translate(${x-24} ${y-28}) scale(.46)"><g class="bob">${heroSVG(isP?PRACTICE_HERO(i):CHAPTERS[ci].hero,{look:[0,.4],shadow:false})}</g></g>`;
+    if(i===cur) s+=`<g transform="translate(${x-24} ${y-28}) scale(.46)"><g class="bob">${heroSVG(isX?'frog4':isP?PRACTICE_HERO(i):CHAPTERS[ci].hero,{look:[0,.4],shadow:false})}</g></g>`;
     s+=`</g>`;
   });
   const pond=$('pond'); pond.setAttribute('viewBox',`0 0 332 ${H}`); pond.style.height=H+'px'; pond.innerHTML=s;
   go('sChapter',back);
   if(!isP&&!save.tut[ci]){ setTimeout(()=>showTut(ci,'sChapter'),520); }
+  if(isX&&!save.tut[5]){ setTimeout(()=>showTut(5,'sChapter'),520); }
 }
 const PRACTICE_HERO=i=>CHAPTERS[PRACTICE_SRC[i][0]].hero;
 $('pond').addEventListener('click',e=>{
@@ -864,7 +895,7 @@ $('pond').addEventListener('click',e=>{
   startLevel(p.dataset.key);
 });
 $('chToc').onclick=()=>showToc(true);
-$('chTut').onclick=()=>showTut(curCh,'sChapter');
+$('chTut').onclick=()=>showTut(curCh==='X'?5:curCh,'sChapter');
 
 /* ================= 教學 ================= */
 const TUT=[
@@ -872,7 +903,7 @@ const TUT=[
   {t:'小蝌蚪要回家',say:'我要回蘑菇屋！',x:'小蝌蚪住在荷花池的<b>蘑菇屋</b>。把下面的積木<b>拖到程式區</b>排好，再按<b>播放</b>，小蝌蚪就會從第 1 行開始，<b>一行一行</b>照著做。'},
   {t:'前進、左轉、右轉',demo:{m:['>.','~.','~H'],p:'F R F F'},x:'<b>前進一步</b>：往臉朝的方向走一格。<br><b>左轉、右轉</b>：在原地轉身，不會移動。<br>荷葉上的<b>小白箭頭</b>，就是現在面對的方向。'},
   {t:'找朋友打招呼',demo:{m:['>.D','~.~','~H~'],p:'F G R F F'},x:'朋友站在<b>正前方</b>時，用<b>打招呼</b>跟牠說哈囉。<br>關卡裡有朋友，就要先打完招呼才能回家。朋友會擋住路，不能走過去喔。'},
-  {t:'任務和荷花',lotus:true,x:'每一關都有任務。<b>回到家</b>就過關；如果<b>行數</b>這些任務也全部打勾，荷葉上就會<b>開出荷花</b>。<br>小心！走進水裡會「撲通」掉下去。'},
+  {t:'任務和荷花',lotus:true,x:'每一關都有任務。<b>回到家</b>就過關；如果<b>所有目標都完成</b>，荷葉上就會<b>開出荷花</b>。<br>小心！走進水裡會「撲通」掉下去。'},
  ],
  [
   {t:'長出腳了！',say:'我會吃蚊子囉！',x:'小蝌蚪長大，變成了<b>初級青蛙</b>，學會兩個新本領：<b>重複</b>和<b>吃蚊子</b>。'},
@@ -896,16 +927,22 @@ const TUT=[
   {t:'寫一個招式',demo:{m:['....','H~~.','R~~.','>...'],p:'4{C}',f:'3{F} L'},x:'點程式區上面的<b>招式</b>分頁，把積木拖進去，招式就寫好了。回到<b>主程式</b>放上「使用招式」，青蛙就會照做。'},
   {t:'行數怎麼算',demo:{m:['~~DB~T~~','>......H'],p:'F F C F C F F C F F',f:'L G R'},x:'<b>行數</b>會把主程式和招式加起來算。同一套動作要在<b>不同地方</b>用好幾次時，招式最省行數！'},
  ],
+ [
+  {t:'大師挑戰',say:'準備好了嗎？',x:'大師關卡裡，<b>所有積木都能用</b>，條件也可以隨你換。先想一想：青蛙每走一步，要怎麼判斷下一步？把規則寫好，再交給<b>重複直到到家</b>。'},
+  {t:'左手摸著牆走',demo:{m:['~.~~','>...','~~~H'],p:'U{?l{L F}:{?p{F}:{R}}}'},x:'走迷宮的老方法：<b>左邊有路，就左轉走過去</b>；不然前面有路就前進；都沒有就右轉。走進死路也會自己繞回來！'},
+  {t:'跳過水溝',demo:{m:['>.~.H'],p:'U{?p{F}:{J}}'},x:'前面沒有路的時候，說不定只是一條小水溝，<b>跳一跳</b>就過去了。想想看，什麼時候該轉彎、什麼時候該跳？'},
+ ],
 ];
+const tutMeta=ci=>ci===5?{label:'大師挑戰．大師秘笈',hero:'frog4'}:{label:`${CHAPTERS[ci].no}．${CHAPTERS[ci].name}．語法教學`,hero:CHAPTERS[ci].hero};
 let tutState=null;
 function showTut(ci,ret){
   tutState={ci,page:0,ret:ret||curScreen};
   save.tut[ci]=1; persist();
-  $('tutCh').textContent=`${CHAPTERS[ci].no}．${CHAPTERS[ci].name}．語法教學`;
+  $('tutCh').textContent=tutMeta(ci).label;
   renderTut(); go('sTut');
 }
 function renderTut(){
-  const {ci,page}=tutState, pg=TUT[ci][page], hero=CHAPTERS[ci].hero;
+  const {ci,page}=tutState, pg=TUT[ci][page], hero=tutMeta(ci).hero;
   let art='';
   if(pg.say) art=`<svg class="big" viewBox="-44 -50 88 88">${heroSVG(hero,{look:[.5,-.2],mood:'happy'})}</svg><div class="bubble">${pg.say}</div>`;
   else if(pg.lotus) art=`<svg class="big" viewBox="-60 -60 120 110">${padSVG(0,10,48,.5)}<g transform="translate(0 -2) scale(1.5)"><g class="bloom">${lotusSVG()}</g></g></svg><svg class="big" viewBox="-44 -50 88 88" style="width:110px;height:110px">${heroSVG(hero,{look:[-.5,0],mood:'happy'})}</svg>`;
@@ -933,7 +970,7 @@ function closeTut(){ go(tutState.ret==='sTut'?'sChapter':tutState.ret,true); }
 
 /* ================= 遊戲 ================= */
 let G=null;
-const SPEEDS=[1,2,4], SPEED_TXT=['慢速','一般','快轉'];
+const SPEEDS=[1,2], SPEED_TXT=['普通','加快'];
 function startLevel(key){
   const info=levelInfo(key);
   const saved=save.progs[key]||{};
@@ -971,9 +1008,9 @@ function updateTasks(homeOk){
   }).join('');
   const lc=$('lnCount'); if(lc) lc.textContent=`共 ${n} 行`;
 }
-function setSpeedBtn(){ $('gSpeed').textContent='速度：'+SPEED_TXT[save.speed||0]; }
-$('gSpeed').onclick=()=>{ save.speed=((save.speed||0)+1)%3; persist(); setSpeedBtn(); sfx.tap(); };
-const dur=ms=>ms/SPEEDS[save.speed||0];
+function setSpeedBtn(){ if(!(save.spd>=0&&save.spd<SPEEDS.length)) save.spd=0; $('gSpeed').textContent='速度：'+SPEED_TXT[save.spd]; }
+$('gSpeed').onclick=()=>{ save.spd=((save.spd||0)+1)%SPEEDS.length; persist(); setSpeedBtn(); sfx.tap(); };
+const dur=ms=>ms/SPEEDS[save.spd||0];
 function setPlayBtn(run){ $('gPlay').innerHTML=run?`<svg viewBox="0 0 18 18"><rect x="3" y="3" width="12" height="12" rx="3" fill="#fff"/></svg>停止`:`<svg viewBox="0 0 18 18"><path d="M4 2.5 L15.5 9 L4 15.5Z" fill="#fff" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg>播放`; $('gPlay').classList.toggle('or',run); }
 function renderPalette(){
   const ts=G.def.b.split('').filter(t=>!(t==='C'&&G.tab==='fn'));
@@ -1032,7 +1069,7 @@ function moveGhost(){
   const ar=appRect(), lift=drag.touch?22:0;
   const gx=(drag.lx-ar.left)/K-drag.offX, gy=(drag.ly-ar.top)/K-drag.offY-lift;
   drag.ghost.style.left=gx+'px'; drag.ghost.style.top=gy+'px';
-  const px=ar.left+(gx+10)*K, py=ar.top+(gy+16)*K;
+  const px=ar.left+(gx+10)*K, py=ar.top+(gy+16)*K; drag.gy=py;
   drag.target=computeTarget(px,py);
   const dl=$('dropLine');
   if(drag.target){ const pr=$('prog').getBoundingClientRect(); dl.style.display='block'; dl.style.top=((drag.target.y-pr.top)/K-2.5)+'px'; dl.style.left=((drag.target.x-pr.left)/K)+'px'; dl.style.width=Math.max(60,Math.min(170,(pr.right-drag.target.x)/K-14))+'px'; }
@@ -1058,12 +1095,15 @@ function computeTarget(px,py){
   return best;
 }
 function autoScroll(){
-  if(!drag||!drag.moved) return;
-  const er=$('ed').getBoundingClientRect(), ed=$('ed');
-  if(drag.ly<er.top+28*K&&drag.ly>er.top-40*K) ed.scrollTop-=7;
-  else if(drag.ly>er.bottom-28*K&&drag.ly<er.bottom+30*K) ed.scrollTop+=7;
-  else return;
-  moveGhost();
+  if(!drag||!drag.moved||drag.gy==null) return;
+  const ed=$('ed'), er=ed.getBoundingClientRect(), zone=64*K, y=drag.gy;
+  if(drag.lx<er.left-30*K||drag.lx>er.right+30*K) return;
+  if(y>er.top&&y<er.bottom) drag.entered=true;
+  let v=0;
+  if(y<er.top+zone&&y>er.top-60*K) v=-Math.ceil(3+11*Math.min(1,(er.top+zone-y)/zone));
+  else if(drag.entered&&y>er.bottom-zone&&y<er.bottom+90*K) v=Math.ceil(3+11*Math.min(1,(y-(er.bottom-zone))/zone));
+  if(!v) return;
+  const before=ed.scrollTop; ed.scrollTop+=v; if(ed.scrollTop!==before) moveGhost();
 }
 function endDrag(e){
   if(!drag||e.pointerId!==drag.pid) return;
@@ -1212,7 +1252,7 @@ async function run(){
 $('gPlay').onclick=()=>{ if(!G) return; run(); };
 $('gReset').onclick=()=>{ resetBoard(); renderEditor(); sfx.tap(); };
 $('gClear').onclick=()=>{ if(G.running) return; if(!G.prog[G.tab].length){ toast('程式區已經是空的了'); return; } ask('要清除全部積木嗎？',G.tab==='fn'?'招式頁的積木都會拿掉':'程式區的積木都會拿掉',()=>{ G.prog[G.tab]=[]; renderEditor(); saveProg(); resetBoard(); }); };
-$('gBack').onclick=()=>{ if(G) G.token++; showChapter(G.info.practice?'P':G.info.ci,true); };
+$('gBack').onclick=()=>{ if(G) G.token++; showChapter(G.info.pool||G.info.ci,true); };
 $('gTut').onclick=()=>{ if(G.running){ resetBoard(); renderEditor(); } showTut(G.info.tutCh,'sGame'); };
 const FAIL_TXT={
   water:'撲通！掉進水裡了。看看箭頭的方向，再數一數要走幾格。',
@@ -1236,11 +1276,12 @@ function win(){
   const n=progLines(G.prog), t=G.def.t;
   const res=taskList().map(x=>({...x,ok:x.k==='home'?true:x.k==='use'?progUses(G.prog,t.use):n<=t.lines}));
   const perfect=res.every(x=>x.ok);
-  const wasAll=allMainDone(), wasP=practicePassed()===PRACTICE.length;
+  const wasAll=allMainDone(), wasP=practiceDone(), wasX=masterPassed()===MASTER.length;
   save.passed[G.key]=1; if(perfect) save.perfect[G.key]=1;
   let newCert='';
   if(!wasAll&&allMainDone()&&!save.cert){ save.cert=todayStr(); newCert='main'; }
-  if(G.info.practice&&!wasP&&practicePassed()===PRACTICE.length&&!save.pcert){ save.pcert=todayStr(); newCert='practice'; }
+  if(G.info.pool==='P'&&!wasP&&practiceDone()&&!save.pcert){ save.pcert=todayStr(); newCert='practice'; }
+  if(G.info.pool==='X'&&!wasX&&masterPassed()===MASTER.length&&!save.xcert){ save.xcert=todayStr(); newCert='master'; }
   saveProg(); persist();
   updateTasks(true);
   const hero=HERO_NAME[G.hero];
@@ -1258,11 +1299,12 @@ function win(){
   if(perfect) setTimeout(sfx.bloom,500);
   $('rEdit').onclick=()=>{ $('mResult').classList.remove('on'); resetBoard(); };
   if($('rNext')) $('rNext').onclick=()=>{ $('mResult').classList.remove('on'); startLevel(next); };
-  if($('rList')) $('rList').onclick=()=>{ $('mResult').classList.remove('on'); showChapter(G.info.practice?'P':G.info.ci,true); };
+  if($('rList')) $('rList').onclick=()=>{ $('mResult').classList.remove('on'); showChapter(G.info.pool||G.info.ci,true); };
   if($('rCert')) $('rCert').onclick=()=>{ $('mResult').classList.remove('on'); showCert(newCert); };
 }
 function nextKey(){
   const info=G.info;
+  if(info.pool==='X') return info.idx<MASTER.length-1?'x'+(info.idx+1):null;
   if(info.practice){ for(let k=1;k<=PRACTICE.length;k++){ const j=(info.idx+k)%PRACTICE.length; if(!save.passed['p'+j]) return 'p'+j; } return info.idx<PRACTICE.length-1?'p'+(info.idx+1):null; }
   const ch=CHAPTERS[info.ci];
   if(info.li<ch.levels.length-1) return mkey(info.ci,info.li+1);
@@ -1280,14 +1322,15 @@ function ask(title,text,yes){
 /* ================= 證書 ================= */
 let certRet='sToc';
 function showCert(type){
-  const main=type==='main', total=CHAPTERS.reduce((a,c)=>a+c.levels.length,0);
-  $('certT1').textContent=main?'程式小達人證書':'練習大師證書';
-  $('certT2').textContent=main?'FROG GOES HOME · CODING STAR':'FROG GOES HOME · PRACTICE MASTER';
+  const main=type==='main', mst=type==='master', total=CHAPTERS.reduce((a,c)=>a+c.levels.length,0);
+  $('certT1').textContent=main?'程式小達人證書':mst?'青蛙大師證書':'練習大師證書';
+  $('certT2').textContent=main?'FROG GOES HOME · CODING STAR':mst?'FROG GOES HOME · GRAND MASTER':'FROG GOES HOME · PRACTICE MASTER';
   $('certTop').innerHTML=`${padSVG(70,50,30,.3)}<g transform="translate(70 40) scale(1.1)"><g class="bloom">${lotusSVG()}</g></g><g transform="translate(28 46) scale(.5)">${heroSVG('frog4',{mood:'happy',look:[.6,0]})}</g><g transform="translate(112 50) scale(.42)">${homeSVG()}</g>`;
   $('certText').innerHTML=main?`在《青蛙回家》這本書裡，<br>完成了全部 <b>${total}</b> 關，<br>學會順序、重複、如果、<br>重複直到和招式，<br>還開出了 <b>${CHAPTERS.reduce((a,_,ci)=>a+lotusCountCh(ci),0)}</b> 朵荷花，<br>特此頒發程式小達人證書。`
+    :mst?`在《青蛙回家》的大師挑戰裡，<br>闖過全部 <b>${MASTER.length}</b> 關大師關卡，<br>會走迷宮、會跳水溝，<br>自己寫出聰明的規則，<br>特此頒發青蛙大師證書。`
     :`在《青蛙回家》的練習池裡，<br>完成了全部 <b>${PRACTICE.length}</b> 關繼續練習，<br>各種積木都能靈活運用，<br>特此頒發練習大師證書。`;
   $('certHeroes').innerHTML=['tadpole','frog1','frog2','frog3','frog4'].map(h=>`<svg viewBox="-40 -46 80 80">${heroSVG(h,{mood:'happy',tail:null,shadow:false})}</svg>`).join('');
-  $('certDate').textContent=main?save.cert:save.pcert;
+  $('certDate').textContent=main?save.cert:mst?save.xcert:save.pcert;
   $('certName').value=save.name||'';
   $('certSeal').innerHTML=`<circle cx="50" cy="50" r="44" fill="none" stroke="#e0584e" stroke-width="5"/><circle cx="50" cy="50" r="36" fill="none" stroke="#e0584e" stroke-width="2"/>
     <text x="50" y="45" text-anchor="middle" font-size="17" fill="#e0584e" letter-spacing="2" style="font-family:inherit">青蛙</text><text x="50" y="67" text-anchor="middle" font-size="17" fill="#e0584e" letter-spacing="2" style="font-family:inherit">認證</text>`;
