@@ -494,7 +494,7 @@ const MAX_STEPS=400;
 /*ENGINE-END*/
 
 const DEMO=false;
-const VERSION='2026/12/08 19:58';
+const VERSION='2026/12/10 08:39';
 const $=id=>document.getElementById(id);
 const HERO_NAME={tadpole:'小蝌蚪',frog1:'初級青蛙',frog2:'中級青蛙',frog3:'高級青蛙',frog4:'青蛙王子'};
 const FRIEND_NAME={D:'小狗',B:'小兔',T:'烏龜',K:'小鴨'};
@@ -761,6 +761,7 @@ function addIds(list){ return (list||[]).map(b=>{ const o={...b,id:++UID}; if(o.
 let AC=null, MG=null, SG=null;
 function audioInit(){
   if(AC) return true;
+  try{ if(navigator.audioSession) navigator.audioSession.type='playback'; }catch(e){}
   try{
     AC=new (window.AudioContext||window.webkitAudioContext)();
     MG=AC.createGain(); MG.gain.value=save.music===false?0:.16; MG.connect(AC.destination);
